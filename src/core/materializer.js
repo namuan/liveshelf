@@ -105,6 +105,8 @@ export function applyEvent(db, ev) {
     }
 
     case EVENT_TYPES.TAG_ADD: {
+      // Compare against the latest add or remove. A delayed add must not
+      // revive a newer tombstone.
       run(
         db,
         `INSERT INTO tags (track_id, tag, added_ts, removed_ts)
@@ -112,20 +114,21 @@ export function applyEvent(db, ev) {
          ON CONFLICT(track_id, tag) DO UPDATE SET
            added_ts   = excluded.added_ts,
            removed_ts = NULL
-         WHERE excluded.added_ts >= tags.added_ts`,
+         WHERE excluded.added_ts >= MAX(tags.added_ts, COALESCE(tags.removed_ts, tags.added_ts))`,
         [ev.payload.trackId, ev.payload.tag, ev.ts]
       )
       return TABLE_TAGS
     }
 
     case EVENT_TYPES.TAG_REMOVE: {
+      // The same comparison protects a newer add from a delayed removal.
       run(
         db,
         `INSERT INTO tags (track_id, tag, added_ts, removed_ts)
          VALUES (?, ?, ?, ?)
          ON CONFLICT(track_id, tag) DO UPDATE SET
            removed_ts = excluded.removed_ts
-         WHERE excluded.removed_ts >= tags.added_ts`,
+         WHERE excluded.removed_ts >= MAX(tags.added_ts, COALESCE(tags.removed_ts, tags.added_ts))`,
         [ev.payload.trackId, ev.payload.tag, ev.ts, ev.ts]
       )
       return TABLE_TAGS

@@ -10,6 +10,7 @@
     "dev:server": "node server/index.js",
     "build": "vite build",
     "preview": "vite preview",
+    "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
   },
@@ -20,9 +21,10 @@
     "sql.js": "^1.13.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.55.0",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "vite": "^6.0.7",
-    "@playwright/test": "^1.55.0"
+    "vitest": "^4.1.10"
   }
 }
