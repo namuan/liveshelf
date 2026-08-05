@@ -5,6 +5,20 @@ Traditional Three-Tier Web Stack to Client-Side Event Sourcing"_ conversation
 (Johannes Schickling on Local-First, LiveStore and Overtone) into a working
 app — an Overtone-like music library.
 
+## Screenshots
+
+### Materialized music library
+
+![The Liveshelf library with local and Spotify tracks](docs/screenshots/library.webp)
+
+### Track detail and user-defined fields
+
+![A Liveshelf track detail view with fields, tags and its event history](docs/screenshots/track-detail.webp)
+
+### Append-only event log
+
+![The Liveshelf paper trail showing the event log and event types](docs/screenshots/paper-trail.webp)
+
 ## The ideas it demonstrates
 
 | Idea from the transcript                  | How Liveshelf does it                                                                                                                                                      |
