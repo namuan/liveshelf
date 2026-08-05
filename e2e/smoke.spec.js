@@ -31,3 +31,21 @@ test('sync console reacts immediately to offline mode', async ({ page }) => {
   await expect(offlineToggle).not.toBeChecked()
   await expect(page.locator('.switch__label')).toHaveText('Online')
 })
+
+test('pulls updates automatically on startup without pushing local changes', async ({ page }) => {
+  const syncRequests = []
+  page.on('request', (request) => {
+    if (request.url().includes('/api/sync/main/events')) syncRequests.push(request.method())
+  })
+
+  const automaticPull = page.waitForRequest((request) => (
+    request.method() === 'GET' && request.url().includes('/api/sync/main/events?')
+  ))
+
+  await page.goto('/')
+  await automaticPull
+  await page.waitForTimeout(100)
+
+  expect(syncRequests).toContain('GET')
+  expect(syncRequests).not.toContain('POST')
+})

@@ -10,6 +10,8 @@ const NAV = [
   { key: 'events', label: 'Paper trail', hint: 'the event log' },
 ]
 
+const BACKGROUND_PULL_INTERVAL = 60_000
+
 export default function Sidebar({ view, setView }) {
   const store = useStore()
   const { events, pending } = useEvents()
@@ -81,6 +83,47 @@ function SyncConsole({ store, deviceId }) {
     refreshServer()
   }, [refreshServer])
 
+  useEffect(() => {
+    if (syncState.offline) return undefined
+
+    let disposed = false
+    const pullInBackground = async () => {
+      const state = sync.getState()
+      if (
+        disposed
+        || document.visibilityState === 'hidden'
+        || state.offline
+        || state.pushing
+        || state.pulling
+      ) return
+
+      try {
+        const result = await sync.pull(store)
+        if (result && !disposed) await refreshServer()
+      } catch {
+        // sync.pull records the error in sync state; background sync stays quiet.
+      }
+    }
+
+    const pullWhenVisible = () => {
+      if (document.visibilityState === 'visible') void pullInBackground()
+    }
+
+    void pullInBackground()
+    const interval = window.setInterval(pullInBackground, BACKGROUND_PULL_INTERVAL)
+    window.addEventListener('focus', pullInBackground)
+    window.addEventListener('online', pullInBackground)
+    document.addEventListener('visibilitychange', pullWhenVisible)
+
+    return () => {
+      disposed = true
+      window.clearInterval(interval)
+      window.removeEventListener('focus', pullInBackground)
+      window.removeEventListener('online', pullInBackground)
+      document.removeEventListener('visibilitychange', pullWhenVisible)
+    }
+  }, [store, syncState.offline, refreshServer])
+
   const doSync = async (fn, okMsg) => {
     setBusy(true)
     try {
@@ -122,13 +165,17 @@ function SyncConsole({ store, deviceId }) {
       </div>
 
       <div className="console__actions">
-        <button className="btn btn--primary" disabled={busy || offline} onClick={() => doSync(sync.push, (r) => `Pushed ${r.pushed} event${r.pushed === 1 ? '' : 's'} to the server`)}>
+        <button className="btn btn--primary" disabled={busy || offline || syncState.pushing || syncState.pulling} onClick={() => doSync(sync.push, (r) => `Pushed ${r.pushed} event${r.pushed === 1 ? '' : 's'} to the server`)}>
           {syncState.pushing ? 'Pushing…' : 'Push'}
         </button>
-        <button className="btn" disabled={busy || offline} onClick={() => doSync(sync.pull, (r) => `Pulled ${r.pulled} event${r.pulled === 1 ? '' : 's'} from other devices`)}>
+        <button className="btn" disabled={busy || offline || syncState.pushing || syncState.pulling} onClick={() => doSync(sync.pull, (r) => `Pulled ${r.pulled} event${r.pulled === 1 ? '' : 's'} from other devices`)}>
           {syncState.pulling ? 'Pulling…' : 'Pull'}
         </button>
       </div>
+
+      {syncState.error && !offline && (
+        <div className="console__error" role="status">{syncState.error}</div>
+      )}
 
       <label className="switch">
         <input

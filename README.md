@@ -78,8 +78,9 @@ The sync server stores one append-only JSON log per library in `server/data/`.
 1. **Edit offline** — toggle _airplane mode_ in the sidebar, then tag tracks, set
    ratings, write notes. Everything is instant and local; rows show a pulsing
    red dot for unsynced changes.
-2. **Sync** — turn the network back on, _Push_ (events get global seq numbers),
-   then _Pull_ (fetch other devices' events).
+2. **Sync** — turn the network back on. Liveshelf pulls updates on startup,
+   focus and every minute while the app is visible; use _Push_ to explicitly
+   send your local events and assign them global sequence numbers.
 3. **Tombstones** — import Spotify tracks, then _Simulate a Spotify delist_.
    The row is delisted but its tags survive.
 4. **Meta-schema** — define a field like _BPM_ in the meta-schema view; it appears
