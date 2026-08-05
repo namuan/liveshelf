@@ -4,6 +4,10 @@ node_modules/
 # Build output
 dist/
 
+# Playwright artifacts
+playwright-report/
+test-results/
+
 # Runtime sync data
 server/data/
 
