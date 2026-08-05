@@ -17,18 +17,39 @@ import * as idb from './idb.js'
 const LOG_ID = 'main'
 const CURSOR_KEY = 'sync.cursor'
 
-export const STATE = {
+const INITIAL_STATE = Object.freeze({
   offline: false,       // user toggled "airplane mode"
   pushing: false,
   pulling: false,
   lastPushAt: null,
   lastPullAt: null,
   error: null,
+})
+
+let state = INITIAL_STATE
+const subscribers = new Set()
+
+/** Return the immutable snapshot consumed by React's useSyncExternalStore. */
+export function getState() {
+  return state
+}
+
+/** Subscribe to sync-state changes. Returns an unsubscribe function. */
+export function subscribe(listener) {
+  subscribers.add(listener)
+  return () => subscribers.delete(listener)
+}
+
+function setState(patch) {
+  const next = { ...state, ...patch }
+  if (Object.keys(next).every((key) => next[key] === state[key])) return
+
+  state = Object.freeze(next)
+  for (const listener of subscribers) listener()
 }
 
 export function setOffline(v) {
-  STATE.offline = v
-  STATE.error = null
+  setState({ offline: Boolean(v), error: null })
 }
 
 async function getCursor() {
@@ -43,7 +64,7 @@ function simulateNetwork() {
   // A small artificial delay makes the sync state machine visible in the UI.
   return new Promise((resolve, reject) => {
     setTimeout(() => {
-      if (STATE.offline) reject(new Error('Offline: sync requests are blocked. Edits still work locally.'))
+      if (state.offline) reject(new Error('Offline: sync requests are blocked. Edits still work locally.'))
       else resolve()
     }, 350)
   })
@@ -51,9 +72,8 @@ function simulateNetwork() {
 
 /** Push local events that haven't been assigned a server sequence yet. */
 export async function push(store) {
-  if (STATE.pushing) return
-  STATE.pushing = true
-  STATE.error = null
+  if (state.pushing) return
+  setState({ pushing: true, error: null })
   try {
     await simulateNetwork()
     const events = await idb.getAllEvents()
@@ -83,22 +103,19 @@ export async function push(store) {
     cursor.lastPushAt = Date.now()
     cursor.lastPushedLocalSeq = await idb.getLastSeq()
     await setCursor(cursor)
-    STATE.lastPushAt = cursor.lastPushAt
-    STATE.pushing = false
+    setState({ lastPushAt: cursor.lastPushAt, pushing: false })
     if (assigned.length > 0) store.notifyAll() // refresh "unsynced" counts in the UI
     return { pushed: assigned.length }
   } catch (err) {
-    STATE.error = err.message
-    STATE.pushing = false
+    setState({ error: err.message, pushing: false })
     throw err
   }
 }
 
 /** Pull events created on other devices since our last pull. */
 export async function pull(store) {
-  if (STATE.pulling) return
-  STATE.pulling = true
-  STATE.error = null
+  if (state.pulling) return
+  setState({ pulling: true, error: null })
   try {
     await simulateNetwork()
     const cursor = await getCursor()
@@ -119,19 +136,17 @@ export async function pull(store) {
     newCursor.lastPulledServerSeq = serverSeq
     newCursor.lastPullAt = Date.now()
     await setCursor(newCursor)
-    STATE.lastPullAt = newCursor.lastPullAt
-    STATE.pulling = false
+    setState({ lastPullAt: newCursor.lastPullAt, pulling: false })
     return { pulled: events.length, serverSeq }
   } catch (err) {
-    STATE.error = err.message
-    STATE.pulling = false
+    setState({ error: err.message, pulling: false })
     throw err
   }
 }
 
 /** Fetch server-side facts for the sync panel. */
 export async function fetchServerStatus() {
-  if (STATE.offline) return null
+  if (state.offline) return null
   const res = await fetch(`/api/sync/${LOG_ID}/status`)
   if (!res.ok) return null
   return res.json()

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { useQuery, useEvents, useStore } from '../store-context.jsx'
 import * as sync from '../core/sync.js'
 import { newDeviceId } from '../core/events.js'
@@ -18,8 +18,6 @@ export default function Sidebar({ view, setView }) {
   const deviceId = localStorage.getItem('liveshelf.deviceId') ?? '?'
 
   const shortDevice = deviceId.slice(0, 8)
-  const syncStateVersion = sync.STATE
-
   return (
     <aside className="sidebar">
       <div className="wordmark">
@@ -54,7 +52,7 @@ export default function Sidebar({ view, setView }) {
 
       <div className="sidebar__spacer" />
 
-      <SyncConsole store={store} deviceId={shortDevice} syncState={syncStateVersion} />
+      <SyncConsole store={store} deviceId={shortDevice} />
     </aside>
   )
 }
@@ -68,15 +66,16 @@ function Stat({ label, value, accent }) {
   )
 }
 
-function SyncConsole({ store, deviceId, syncState }) {
+function SyncConsole({ store, deviceId }) {
   const toast = useToast()
   const [server, setServer] = useState(null)
   const [busy, setBusy] = useState(false)
+  const syncState = useSyncExternalStore(sync.subscribe, sync.getState, sync.getState)
 
   const refreshServer = useCallback(async () => {
     const s = await sync.fetchServerStatus().catch(() => null)
     setServer(s)
-  }, [syncState])
+  }, [syncState.offline])
 
   useEffect(() => {
     refreshServer()

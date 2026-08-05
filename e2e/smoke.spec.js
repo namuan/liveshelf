@@ -13,3 +13,21 @@ test('boots the seeded library and switches between primary views', async ({ pag
   await page.getByRole('button', { name: 'Paper trail' }).click()
   await expect(page.getByRole('heading', { name: 'Paper trail' })).toBeVisible()
 })
+
+test('sync console reacts immediately to offline mode', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
+
+  const offlineToggle = page.locator('.switch input')
+  await page.locator('.switch__track').click()
+  await expect(offlineToggle).toBeChecked()
+
+  await expect(page.locator('.switch__label')).toHaveText('Offline (airplane mode)')
+  const syncConsole = page.locator('.console')
+  await expect(syncConsole.getByRole('button', { name: 'Push' })).toBeDisabled()
+  await expect(syncConsole.getByRole('button', { name: 'Pull' })).toBeDisabled()
+
+  await page.locator('.switch__track').click()
+  await expect(offlineToggle).not.toBeChecked()
+  await expect(page.locator('.switch__label')).toHaveText('Online')
+})
